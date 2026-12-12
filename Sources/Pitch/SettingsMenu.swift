@@ -2,7 +2,7 @@ import AppKit
 
 /// The gear's dropdown.
 ///
-/// Pitch has three settings, which is not a window's worth. A dropdown keeps them
+/// Pitch has four settings, which is not a window's worth. A dropdown keeps them
 /// where the click already is — the same shape InOut's gear uses — and costs the
 /// user no context switch to a separate dialog and back.
 @MainActor
@@ -10,22 +10,25 @@ final class SettingsMenu: NSObject {
     private let restore: () -> Void
     private let arrange: () -> Void
     private let updater: any UpdateChecking
+    private let wakeRefresh: any WakeRefreshing
 
     /// - Parameter restore: runs `Restore defaults`.
     /// - Parameter arrange: opens Display arrangement.
     /// - Parameter updater: owns the automatic-update switch.
+    /// - Parameter wakeRefresh: owns the after-wake refresh switch.
     ///
-    /// Both are injected rather than reached for, so this menu never touches a
+    /// All are injected rather than reached for, so this menu never touches a
     /// display itself and never brings another app forward: the controller owns
     /// every write to the hardware, and it is the only thing that knows the
     /// floating panel has to be closed before something else takes the screen.
     init(
         restore: @escaping () -> Void, arrange: @escaping () -> Void,
-        updater: any UpdateChecking
+        updater: any UpdateChecking, wakeRefresh: any WakeRefreshing
     ) {
         self.restore = restore
         self.arrange = arrange
         self.updater = updater
+        self.wakeRefresh = wakeRefresh
     }
 
     /// - Parameter gear: the button this drops out of. It stays on screen, and
@@ -105,6 +108,14 @@ final class SettingsMenu: NSObject {
         launch.toolTip = LaunchAtLogin.note
         menu.addItem(launch)
 
+        let wake = NSMenuItem(
+            title: Self.wakeRefreshTitle, action: #selector(toggleWakeRefresh),
+            keyEquivalent: "")
+        wake.target = self
+        wake.state = wakeRefresh.isEnabled ? .on : .off
+        wake.toolTip = "Briefly switches resolution and back after your Mac wakes."
+        menu.addItem(wake)
+
         // Read from the updater on every build, like Start at login: Sparkle
         // persists the choice itself, so nothing here can drift from it.
         let updates = NSMenuItem(
@@ -132,6 +143,9 @@ final class SettingsMenu: NSObject {
 
     /// The automatic-update item's title, shared with the tests that find it.
     static let updatesTitle = "Check for updates automatically"
+
+    /// The after-wake item's title, shared with the tests that find it.
+    static let wakeRefreshTitle = "Refresh display after wake"
 
     /// Breathing room between the gear and the menu that drops out of it.
     static let gap: CGFloat = 4
@@ -182,6 +196,10 @@ final class SettingsMenu: NSObject {
 
     @objc private func toggleUpdates() {
         updater.automaticallyChecks.toggle()
+    }
+
+    @objc private func toggleWakeRefresh() {
+        wakeRefresh.isEnabled.toggle()
     }
 
     @objc private func restorePressed() {

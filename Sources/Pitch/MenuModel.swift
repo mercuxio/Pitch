@@ -44,8 +44,9 @@ enum MenuModel {
     /// resolution means picking the fastest refresh it supports.
     ///
     /// The grouping key includes pixel dimensions, not just point dimensions,
-    /// so a HiDPI mode and its non-HiDPI twin at the same point size stay two
-    /// separate rows — that difference is the entire point of the app.
+    /// so a HiDPI mode and its non-HiDPI twin are never mistaken for refresh
+    /// variants of each other. Which of the two is listed is decided in
+    /// `rows(for:current:recents:)`.
     struct GroupKey: Hashable {
         let pointWidth: Int
         let pointHeight: Int
@@ -96,10 +97,8 @@ enum MenuModel {
 
     /// Rows split into HiDPI and Normal, HiDPI first.
     ///
-    /// Interleaved, this display produced 32 rows in one undifferentiated
-    /// column, where `2560 × 1440` appeared twice with only a suffix telling
-    /// them apart. Splitting makes the distinction structural instead of
-    /// typographic — the same arrangement QuickRes uses.
+    /// Splitting makes the difference between the two kinds structural instead
+    /// of typographic — the same arrangement QuickRes uses.
     static func groups(
         for modes: [DisplayMode], current: DisplayMode, recents: [ModeSignature] = []
     ) -> [Group] {
@@ -119,17 +118,49 @@ enum MenuModel {
     /// Unsafe modes are dropped for the same reason the CLI hides them by
     /// default — a mode the panel cannot display is how a user ends up unable
     /// to read the menu that would undo it.
+    ///
+    /// A normal mode with a HiDPI twin at the same point size is dropped too:
+    /// it is the same layout drawn less sharply. It stays when it is the
+    /// current mode, or when it is faster than the twin, so that no refresh
+    /// rate becomes unreachable.
     static func rows(
         for modes: [DisplayMode], current: DisplayMode, recents: [ModeSignature] = []
     ) -> [Row] {
         let usable = modes.filter { !$0.isStretched && $0.isSafe }
         let currentKey = groupKey(current)
 
+        var fastest: [GroupKey: DisplayMode] = [:]
+        for mode in usable {
+            let key = groupKey(mode)
+            if let existing = fastest[key], existing.refreshMilliHz >= mode.refreshMilliHz {
+                continue
+            }
+            fastest[key] = mode
+        }
+
+        fastest = fastest.filter { key, mode in
+            guard key.pixelWidth <= key.pointWidth else { return true }
+            return !fastest.contains { other, twin in
+                other.pointWidth == key.pointWidth && other.pointHeight == key.pointHeight
+                    && other.pixelWidth > other.pointWidth
+                    && twin.refreshMilliHz >= mode.refreshMilliHz
+            }
+        }
+
+        // The current mode always gets a row even if the filters above would
+        // have dropped it. A user sitting on a stretched or unsafe mode still
+        // needs to see where they are, and hiding it would leave the menu with
+        // no checkmark at all.
+        if fastest[currentKey] == nil {
+            fastest[currentKey] = current
+        }
+
         // Compared by group rather than by signature: a row stands for its whole
         // refresh-rate group and applies the fastest member, so a recent pick
         // recorded at 60 Hz must still light up the row that now offers 120.
         //
-        // The current mode drops out before the limit is applied, not after.
+        // The current mode drops out before the limit is applied, not after, as
+        // does any pick that no longer has a row.
         // It is a recent pick like any other — usually the most recent — but
         // it wears the checkmark, so counting it would cost one of the three
         // dots nearly every time the panel opens.
@@ -143,24 +174,7 @@ enum MenuModel {
             guard key != currentKey, !ordered.contains(key) else { continue }
             ordered.append(key)
         }
-        let recentKeys = Set(ordered.prefix(recentLimit))
-
-        var fastest: [GroupKey: DisplayMode] = [:]
-        for mode in usable {
-            let key = groupKey(mode)
-            if let existing = fastest[key], existing.refreshMilliHz >= mode.refreshMilliHz {
-                continue
-            }
-            fastest[key] = mode
-        }
-
-        // The current mode always gets a row even if the filters above would
-        // have dropped it. A user sitting on a stretched or unsafe mode still
-        // needs to see where they are, and hiding it would leave the menu with
-        // no checkmark at all.
-        if fastest[currentKey] == nil {
-            fastest[currentKey] = current
-        }
+        let recentKeys = Set(ordered.filter { fastest[$0] != nil }.prefix(recentLimit))
 
         return fastest.values
             .sorted { lhs, rhs in

@@ -3,6 +3,15 @@
   <channel>
     <title>Pitch</title>
     <item>
+      <title>Pitch 1.3.0</title>
+      <pubDate>Sat, 12 Dec 2026 08:51:14 +0000</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/mercuxio/Pitch/releases/tag/v1.3.0</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/mercuxio/Pitch/releases/download/v1.3.0/Pitch-1.3.0.zip" type="application/octet-stream" sparkle:edSignature="Ynp6RtRAgjm6wf4UamyS1BPzOoidxiJIEcoWZFhJ/lsYW+aLhz2Q35gxnlzJ5pJ+43ttjBb1QqDpRjcoPGUICw==" length="2986290"/>
+    </item>
+    <item>
       <title>Pitch 1.2.5</title>
       <pubDate>Thu, 22 Oct 2026 01:42:57 +0000</pubDate>
       <sparkle:version>8</sparkle:version>

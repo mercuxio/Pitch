@@ -16,23 +16,51 @@ final class FakeUpdater: UpdateChecking {
 }
 
 @MainActor
+final class FakeWakeRefresh: WakeRefreshing {
+    var isEnabled: Bool
+    init(isEnabled: Bool = false) { self.isEnabled = isEnabled }
+}
+
+@MainActor
 struct SettingsMenuTests {
     private func settings(
-        arrange: @escaping () -> Void = {}, updater: FakeUpdater = FakeUpdater()
+        arrange: @escaping () -> Void = {}, updater: FakeUpdater = FakeUpdater(),
+        wakeRefresh: FakeWakeRefresh = FakeWakeRefresh()
     ) -> SettingsMenu {
-        SettingsMenu(restore: {}, arrange: arrange, updater: updater)
+        SettingsMenu(
+            restore: {}, arrange: arrange, updater: updater, wakeRefresh: wakeRefresh)
     }
 
     private func updatesItem(in menu: NSMenu) -> NSMenuItem? {
         menu.items.first { $0.title == SettingsMenu.updatesTitle }
     }
 
-    @Test func theUpdateItemSitsDirectlyBelowStartAtLogin() {
+    @Test func theWakeItemSitsDirectlyBelowStartAtLoginAndAboveUpdates() {
         let titles = settings().menu(displayCount: 1).items.map(\.title)
         let login = titles.firstIndex(of: "Start at login")
+        let wake = titles.firstIndex(of: SettingsMenu.wakeRefreshTitle)
         let updates = titles.firstIndex(of: SettingsMenu.updatesTitle)
         #expect(login != nil)
-        #expect(updates == login.map { $0 + 1 })
+        #expect(wake == login.map { $0 + 1 })
+        #expect(updates == login.map { $0 + 2 })
+    }
+
+    @Test func theWakeItemShowsAndFlipsItsSwitch() {
+        let wakeRefresh = FakeWakeRefresh()
+        let owner = settings(wakeRefresh: wakeRefresh)
+        func item() -> NSMenuItem? {
+            owner.menu(displayCount: 1).items.first {
+                $0.title == SettingsMenu.wakeRefreshTitle
+            }
+        }
+        #expect(item()?.state == .off)
+
+        _ = item().flatMap { $0.target?.perform($0.action!) }
+        #expect(wakeRefresh.isEnabled)
+        #expect(item()?.state == .on)
+
+        _ = item().flatMap { $0.target?.perform($0.action!) }
+        #expect(!wakeRefresh.isEnabled)
     }
 
     @Test func theUpdateItemIsTickedExactlyWhenAutomaticChecksAreOn() {

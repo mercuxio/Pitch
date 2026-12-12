@@ -36,8 +36,15 @@ final class StatusMenuController: NSObject {
     private lazy var settings = SettingsMenu(
         restore: { [weak self] in self?.restoreDefaults() },
         arrange: { [weak self] in self?.openArrangement() },
-        updater: updater)
+        updater: updater, wakeRefresh: wakeRefresh)
     private let updater = Updater()
+
+    /// The after-wake refresh: `bounce` does the switching, `wakeRefresh` times it.
+    private lazy var bounce = RefreshBounce(
+        enumerator: enumerator, configurator: configurator)
+    private lazy var wakeRefresh = WakeRefresh(
+        begin: { [weak self] in self?.beginWakeBounce() },
+        finish: { [weak self] in self?.bounce.finish() })
 
     /// The same page InOut's footer points at — one tip jar for both apps.
     private static let coffeeURL = URL(string: "https://buymeacoffee.com/benjamintan")!
@@ -109,11 +116,20 @@ final class StatusMenuController: NSObject {
             dropdown.setContent(buildContent())
         }
         brightness.warmUp((try? enumerator.onlineDisplayIDs()) ?? [])
+        wakeRefresh.observeWake()
     }
 
     /// Pitch is quitting: hand back anything software dimming still holds.
     func shutDown() {
+        wakeRefresh.stop()
         brightness.shutDown()
+    }
+
+    private func beginWakeBounce() {
+        // An unconfirmed change is on screen: leave it for the countdown.
+        guard pending == nil, let ids = try? enumerator.onlineDisplayIDs() else { return }
+        // Mirrored and asleep displays are left alone.
+        bounce.begin(ids.filter { CGDisplayIsInMirrorSet($0) == 0 && CGDisplayIsActive($0) != 0 })
     }
 
     // MARK: - The panel
@@ -320,6 +336,9 @@ final class StatusMenuController: NSObject {
             return
         }
 
+        // Switch back first, or the mode to revert to would be the borrowed one.
+        wakeRefresh.stop()
+
         do {
             let modes = try enumerator.modes(for: displayID)
             guard let target = modes.first(where: { $0.signature == signature }) else {
@@ -352,6 +371,7 @@ final class StatusMenuController: NSObject {
     }
 
     @objc private func restoreDefaults() {
+        wakeRefresh.stop()
         do {
             try configurator.restoreDefaults()
         } catch {

@@ -36,14 +36,50 @@ private func mode(
     #expect(rows[0].signature.refreshMilliHz == 120_000)
 }
 
-@Test func aHiDPIModeAndItsNonHiDPITwinStayTwoRows() {
+@Test func aNormalModeWithAHiDPITwinIsNotListed() {
+    let scaled = mode(1920, 1080, pixels: (3840, 2160))
+    let plain = mode(1920, 1080)
+    let rows = MenuModel.rows(for: [scaled, plain], current: scaled)
+
+    #expect(rows.map(\.signature) == [scaled.signature])
+}
+
+@Test func theNormalTwinStaysWhileItIsTheCurrentMode() {
+    // Without it the panel would open with no checkmark anywhere.
     let scaled = mode(1920, 1080, pixels: (3840, 2160))
     let plain = mode(1920, 1080)
     let rows = MenuModel.rows(for: [scaled, plain], current: plain)
 
     #expect(rows.count == 2)
-    #expect(rows.filter(\.isCurrent).count == 1)
-    #expect(rows.first(where: \.isCurrent)?.signature.pixelWidth == 1920)
+    #expect(rows.filter(\.isCurrent).map(\.signature) == [plain.signature])
+}
+
+@Test func aNormalModeFasterThanItsHiDPITwinIsStillListed() {
+    let scaled = mode(1920, 1080, pixels: (3840, 2160), hz: 60_000)
+    let plain = mode(1920, 1080, hz: 120_000)
+    let rows = MenuModel.rows(for: [scaled, plain], current: scaled)
+
+    #expect(rows.count == 2)
+}
+
+@Test func aHiDPITwinThatIsNotOfferedHidesNothing() {
+    let unsafe = mode(1920, 1080, pixels: (3840, 2160), safe: false)
+    let plain = mode(1920, 1080)
+    let rows = MenuModel.rows(for: [unsafe, plain], current: mode(1280, 720))
+
+    #expect(rows.map(\.signature.pixelWidth) == [1920, 1280])
+}
+
+@Test func aHiddenTwinDoesNotUseUpADot() {
+    let hidden = mode(1920, 1080)
+    let scaled = mode(1920, 1080, pixels: (3840, 2160))
+    let others = [mode(1600, 900), mode(1440, 810), mode(1366, 768)]
+    let current = mode(1280, 720)
+    let rows = MenuModel.rows(
+        for: [hidden, scaled, current] + others, current: current,
+        recents: [hidden.signature] + others.map(\.signature))
+
+    #expect(rows.filter(\.isRecent).count == MenuModel.recentLimit)
 }
 
 @Test func stretchedAndUnsafeModesAreNotOffered() {
@@ -101,7 +137,7 @@ private func mode(
 
 @Test func bothKindsOfModeSplitIntoTwoHeadedGroups() {
     let scaled = mode(1920, 1080, pixels: (3840, 2160))
-    let plain = mode(1920, 1080)
+    let plain = mode(1280, 720)
     let groups = MenuModel.groups(for: [scaled, plain], current: scaled)
 
     #expect(groups.count == 2)

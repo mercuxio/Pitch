@@ -42,9 +42,10 @@ Click the monitor glyph in the menu bar and a panel drops down:
   hover. It appears even with a single display, so the panel does not change
   shape when you plug something in.
 - **Two columns of resolutions** — HiDPI on the left, Normal on the right —
-  because `2560 × 1440` and `2560 × 1440 HiDPI` are different modes and telling
-  them apart by a suffix is how people pick the wrong one. When a display
-  offers only one kind, the headings disappear.
+  because they are different modes and telling them apart by a suffix is how
+  people pick the wrong one. When a display offers only one kind, the headings
+  disappear. A normal resolution that also comes in HiDPI is left out, unless
+  you are on it or it offers a higher refresh rate than the HiDPI one.
 - **A checkmark on the current mode, and a dot on the last three you picked.**
   The current mode is excluded from the recency list, so it never spends one of
   the three dots on itself.
@@ -65,6 +66,11 @@ panel stays put underneath it:
 - **Start at login**, via `SMAppService`. When macOS is waiting for you to
   approve the login item, the toggle disables itself rather than pretending a
   click would work.
+- **Refresh display after wake**, off until you tick it. Three seconds after the
+  Mac wakes, each display switches to a neighbouring resolution for one second
+  and back again, which is for a screen that comes out of sleep looking wrong
+  until you change resolution by hand. Nothing is saved by either switch, and
+  mirrored displays are left alone.
 - **Restore defaults**, which returns every display to the system's saved
   configuration.
 

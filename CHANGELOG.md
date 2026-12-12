@@ -6,6 +6,23 @@ All notable changes to Pitch are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-12
+
+### Added
+
+- **Refresh display after wake**, a new item in the gear menu below Start at
+  login, off until you tick it. Three seconds after the Mac wakes, each display
+  switches to a neighbouring resolution for one second and back again, for a
+  screen that comes out of sleep looking wrong until the resolution is changed
+  by hand. Neither switch is saved, and it is skipped while a change is waiting
+  to be kept or reverted, and on mirrored displays.
+
+### Changed
+
+- The resolution list no longer shows a normal resolution when the same size is
+  available in HiDPI. It is still shown while you are on it, or when it offers a
+  higher refresh rate than the HiDPI one. `displayctl list` is unchanged.
+
 ## [1.2.5] — 2026-10-22
 
 ### Fixed
